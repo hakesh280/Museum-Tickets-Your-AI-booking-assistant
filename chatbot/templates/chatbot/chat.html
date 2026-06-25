@@ -1,0 +1,198 @@
+{% extends 'base.html' %}
+{% block title %}Book Tickets — MuseumBot{% endblock %}
+
+{% block content %}
+<div class="chat-layout">
+  <!-- Sidebar -->
+  <aside class="chat-sidebar">
+    <div class="sidebar-header">
+      <h2>Museum Tickets</h2>
+      <p>Your AI booking assistant</p>
+    </div>
+    <div class="sidebar-section">
+      <h3>🌐 Language</h3>
+      <select id="language-select" class="lang-select">
+        <option value="en">🇬🇧 English</option>
+        <option value="hi">🇮🇳 Hindi</option>
+        <option value="fr">🇫🇷 French</option>
+        <option value="es">🇪🇸 Spanish</option>
+        <option value="de">🇩🇪 German</option>
+        <option value="zh-hans">🇨🇳 Chinese</option>
+        <option value="ar">🇸🇦 Arabic</option>
+        <option value="ja">🇯🇵 Japanese</option>
+      </select>
+    </div>
+    <div class="sidebar-section">
+      <h3>🚀 Quick Actions</h3>
+      <div class="quick-actions">
+        <button class="quick-btn" onclick="sendQuick('book a ticket')">🎫 Book ticket</button>
+        <button class="quick-btn" onclick="sendQuick('exhibitions')">🎨 Exhibitions</button>
+        <button class="quick-btn" onclick="sendQuick('pricing')">💰 Pricing</button>
+        <button class="quick-btn" onclick="sendQuick('my bookings')">🎟️ My Bookings</button>
+        <button class="quick-btn" onclick="sendQuick('help')">❓ Help</button>
+      </div>
+    </div>
+    <div class="sidebar-section">
+      <h3>📍 Museum Info</h3>
+      <p class="info-text">🕐 Tue–Sun: 10am–6pm<br>📅 Closed Mondays<br>🎟️ Free for children under 5</p>
+    </div>
+  </aside>
+
+  <!-- Chat Area -->
+  <section class="chat-area">
+    <div class="chat-header">
+      <div class="chat-avatar">🤖</div>
+      <div>
+        <strong>MuseumBot</strong>
+        <span class="status-dot"></span>
+        <small>Online</small>
+      </div>
+    </div>
+
+    <div class="chat-messages" id="chat-messages">
+      <div class="message-date">Today</div>
+      <!-- Messages injected by JS -->
+    </div>
+
+    <div class="chat-input-area">
+      <input type="text" id="chat-input" class="chat-input" placeholder="Ask me anything about tickets..." autocomplete="off">
+      <button id="send-btn" class="send-btn" title="Send">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+      </button>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const chatMessages = document.getElementById('chat-messages');
+  const chatInput = document.getElementById('chat-input');
+  const sendBtn = document.getElementById('send-btn');
+  const langSelect = document.getElementById('language-select');
+  let isTyping = false;
+
+  // WebSocket
+  const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  let ws;
+
+  function connectWS() {
+    ws = new WebSocket(`${wsProtocol}//${window.location.host}/ws/chat/`);
+    ws.onopen = () => console.log('WS connected');
+    ws.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      removeTyping();
+      if (data.type === 'typing') {
+        showTyping();
+      } else if (data.type === 'message') {
+        addMessage('assistant', data.content);
+        if (data.action === 'payment_redirect' && data.data?.booking_ref) {
+          setTimeout(() => {
+            addPaymentButton(data.data.booking_ref, data.data.short_ref);
+          }, 500);
+        }
+      }
+    };
+    ws.onclose = () => {
+      console.log('WS closed, falling back to HTTP');
+      ws = null;
+    };
+    ws.onerror = () => { ws = null; };
+  }
+
+  function sendMessage(text) {
+    if (!text.trim()) return;
+    addMessage('user', text);
+    chatInput.value = '';
+
+    const payload = { message: text, language: langSelect.value };
+
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(payload));
+    } else {
+      // HTTP fallback
+      showTyping();
+      fetch('/chat/api/message/', {
+  method: 'POST',
+  headers: { 
+    'Content-Type': 'application/json', 
+    'X-CSRFToken': '{{ csrf_token }}',
+  },
+  body: JSON.stringify(payload),
+})
+      .then(r => r.json())
+      .then(data => {
+        removeTyping();
+        addMessage('assistant', data.text);
+        if (data.action === 'payment_redirect' && data.data?.booking_ref) {
+          setTimeout(() => addPaymentButton(data.data.booking_ref, data.data.short_ref), 500);
+        }
+      })
+      .catch(() => {
+        removeTyping();
+        addMessage('assistant', 'Sorry, I encountered an error. Please try again.');
+      });
+    }
+  }
+
+  function addMessage(role, text) {
+    const div = document.createElement('div');
+    div.className = `message message-${role}`;
+    // Basic markdown: bold
+    const formatted = text
+      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\n/g, '<br>');
+    div.innerHTML = `<div class="bubble">${formatted}</div>`;
+    chatMessages.appendChild(div);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
+
+  function addPaymentButton(bookingRef, shortRef) {
+    const div = document.createElement('div');
+    div.className = 'message message-assistant';
+    div.innerHTML = `<div class="bubble payment-bubble">
+      <a href="/tickets/payment/${bookingRef}/" class="pay-btn">💳 Pay Now for Booking #${shortRef}</a>
+    </div>`;
+    chatMessages.appendChild(div);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
+
+  function showTyping() {
+    if (isTyping) return;
+    isTyping = true;
+    const div = document.createElement('div');
+    div.className = 'message message-assistant typing-indicator';
+    div.id = 'typing-bubble';
+    div.innerHTML = '<div class="bubble"><span></span><span></span><span></span></div>';
+    chatMessages.appendChild(div);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
+
+  function removeTyping() {
+    isTyping = false;
+    const el = document.getElementById('typing-bubble');
+    if (el) el.remove();
+  }
+
+  function sendQuick(text) { sendMessage(text); }
+
+  function getCookie(name) {
+    const value = `; ${document.cookie}`;
+    const parts = value.split(`; ${name}=`);
+    if (parts.length === 2) return parts.pop().split(';').shift();
+  }
+
+  sendBtn.addEventListener('click', () => sendMessage(chatInput.value));
+  chatInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(chatInput.value); }
+  });
+
+  connectWS();
+  // Trigger welcome via HTTP on load if WS not ready
+  setTimeout(() => {
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      sendMessage('hello');
+    }
+  }, 1000);
+</script>
+{% endblock %}

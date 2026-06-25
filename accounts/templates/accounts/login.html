@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}Log in — MuseumBot{% endblock %}
+{% block content %}
+<div class="auth-page">
+  <div class="auth-card">
+    <h1>Welcome back</h1>
+    <p class="subtitle">Log in to manage your bookings</p>
+    <form method="post">
+      {% csrf_token %}
+      {% for field in form %}
+        <div class="field">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.errors %}<span class="field-error">{{ field.errors|join:", " }}</span>{% endif %}
+        </div>
+      {% endfor %}
+      <button type="submit" class="btn-primary">Log in</button>
+    </form>
+    <p class="auth-link">No account? <a href="{% url 'signup' %}">Sign up</a></p>
+  </div>
+</div>
+{% endblock %}

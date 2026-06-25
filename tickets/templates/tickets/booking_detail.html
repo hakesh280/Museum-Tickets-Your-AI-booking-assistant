@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block title %}Booking #{{ booking.short_ref }} — MuseumBot{% endblock %}
+{% block content %}
+<div class="bookings-page">
+  <div class="page-header">
+    <h1>Booking #{{ booking.short_ref }}</h1>
+    <span class="badge badge-{{ booking.status }}">{{ booking.get_status_display }}</span>
+  </div>
+
+  <div class="booking-card" style="flex-direction:column;gap:1.5rem;align-items:stretch;">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+      <div><small style="color:var(--stone);">Visitor</small><p><strong>{{ booking.visitor_name }}</strong></p></div>
+      <div><small style="color:var(--stone);">Email</small><p>{{ booking.visitor_email }}</p></div>
+      <div><small style="color:var(--stone);">Visit Date</small><p>{{ booking.visit_date|date:"d M Y" }}</p></div>
+      <div><small style="color:var(--stone);">Total</small><p><strong>₹{{ booking.total_amount }}</strong></p></div>
+    </div>
+    <div>
+      <h3 style="font-size:0.85rem;color:var(--stone);margin-bottom:0.5rem;">TICKETS</h3>
+      {% for ticket in booking.tickets.all %}
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);">
+          <span>{{ ticket.ticket_type.name }} × {{ ticket.quantity }}</span>
+          <span>₹{{ ticket.subtotal }}</span>
+        </div>
+      {% endfor %}
+    </div>
+    {% if booking.status == 'confirmed' %}
+      <div style="text-align:center;">
+        <img src="{% url 'booking_qr' booking.booking_ref %}" alt="QR Code" style="max-width:200px;border-radius:8px;">
+        <p style="color:var(--stone);font-size:0.8rem;margin-top:8px;">Present this QR code at the museum entrance</p>
+      </div>
+    {% elif booking.status == 'pending' %}
+      <a href="{% url 'payment_page' booking.booking_ref %}" class="btn-primary" style="text-align:center;text-decoration:none;">💳 Complete Payment</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

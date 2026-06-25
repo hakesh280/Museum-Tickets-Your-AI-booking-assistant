@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}MuseumBot — Smart Ticketing{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  {% load static %}
+  <link rel="stylesheet" href="{% static 'css/main.css' %}">
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+  <nav class="navbar">
+    <a href="{% url 'chat' %}" class="nav-brand">
+      <span class="brand-icon">🏛️</span>
+      <span class="brand-text">MuseumBot</span>
+    </a>
+    <div class="nav-links">
+      <a href="{% url 'chat' %}" class="nav-link">Book Tickets</a>
+      <a href="{% url 'booking_list' %}" class="nav-link">My Tickets</a>
+      {% if user.is_staff %}
+        <a href="{% url 'analytics_dashboard' %}" class="nav-link">Analytics</a>
+      {% endif %}
+      {% if user.is_authenticated %}
+        <span class="nav-user">{{ user.username }}</span>
+        <a href="{% url 'logout' %}" class="btn btn-ghost">Log out</a>
+      {% else %}
+        <a href="{% url 'login' %}" class="btn btn-ghost">Log in</a>
+      {% endif %}
+    </div>
+  </nav>
+
+  <main class="main-content">
+    {% if messages %}
+      <div class="toast-container">
+        {% for message in messages %}
+          <div class="toast toast-{{ message.tags }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

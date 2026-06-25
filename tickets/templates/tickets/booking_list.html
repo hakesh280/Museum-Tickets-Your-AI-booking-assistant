@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}My Tickets — MuseumBot{% endblock %}
+{% block content %}
+<div class="bookings-page">
+  <div class="page-header">
+    <h1>My Tickets</h1>
+    <p>Your museum booking history</p>
+  </div>
+  {% if bookings %}
+    {% for booking in bookings %}
+      <div class="booking-card">
+        <div>
+          <span class="booking-ref">#{{ booking.short_ref }}</span>
+          <p style="font-size:0.9rem;color:var(--stone);margin-top:4px;">{{ booking.visitor_name }} · {{ booking.visit_date|date:"d M Y" }}</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:1rem;">
+          <strong>₹{{ booking.total_amount }}</strong>
+          <span class="badge badge-{{ booking.status }}">{{ booking.get_status_display }}</span>
+          <a href="{% url 'booking_detail' booking.booking_ref %}" style="color:var(--forest);font-size:0.85rem;text-decoration:none;">View →</a>
+        </div>
+      </div>
+    {% endfor %}
+  {% else %}
+    <div style="text-align:center;padding:4rem;color:var(--stone);">
+      <p style="font-size:3rem;">🎫</p>
+      <p>No bookings yet. <a href="{% url 'chat' %}" style="color:var(--forest);">Book your first ticket</a></p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

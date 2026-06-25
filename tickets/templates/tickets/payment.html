@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% block title %}Complete Payment — MuseumBot{% endblock %}
+{% block content %}
+<div class="auth-page">
+  <div class="auth-card" style="max-width:520px;">
+    <h1>Complete Payment</h1>
+    <p class="subtitle">Booking #{{ booking.short_ref }} · ₹{{ booking.total_amount }}</p>
+
+    <div style="background:var(--cloud);padding:1rem;border-radius:8px;margin:1.5rem 0;font-size:0.9rem;">
+      <strong>{{ booking.visitor_name }}</strong><br>
+      {{ booking.visit_date|date:"d M Y" }}<br>
+      {% for ticket in booking.tickets.all %}{{ ticket.ticket_type.name }} × {{ ticket.quantity }}{% endfor %}
+    </div>
+
+    <div id="payment-element" style="margin-bottom:1.5rem;">
+      <!-- Stripe Elements mounts here -->
+      <p style="color:var(--stone);font-size:0.85rem;">⚠️ Configure your Stripe keys in .env to enable live payments.<br>
+      In test mode, use card: <code>4242 4242 4242 4242</code></p>
+    </div>
+
+    <button id="pay-btn" class="btn-primary" onclick="submitPayment()">Pay ₹{{ booking.total_amount }}</button>
+    <div id="payment-error" style="color:var(--error);font-size:0.85rem;margin-top:1rem;display:none;"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://js.stripe.com/v3/"></script>
+<script>
+  // Initialize Stripe — replace with your publishable key
+  const stripe = Stripe('{{ stripe_public_key }}');
+  let elements, paymentElement;
+
+  async function initStripe() {
+    const res = await fetch('', {
+      method: 'POST',
+      headers: { 'X-CSRFToken': getCookie('csrftoken'), 'Content-Type': 'application/json' },
+    });
+    const { client_secret, error } = await res.json();
+    if (error) { document.getElementById('payment-error').textContent = error; document.getElementById('payment-error').style.display='block'; return; }
+    elements = stripe.elements({ clientSecret: client_secret });
+    paymentElement = elements.create('payment');
+    paymentElement.mount('#payment-element');
+  }
+
+  async function submitPayment() {
+    if (!elements) return;
+    const btn = document.getElementById('pay-btn');
+    btn.textContent = 'Processing...'; btn.disabled = true;
+    const { error } = await stripe.confirmPayment({
+      elements,
+      confirmParams: { return_url: `${window.location.origin}/tickets/payment/success/` }
+    });
+    if (error) {
+      document.getElementById('payment-error').textContent = error.message;
+      document.getElementById('payment-error').style.display = 'block';
+      btn.textContent = 'Pay ₹{{ booking.total_amount }}'; btn.disabled = false;
+    }
+  }
+
+  function getCookie(name) {
+    const v = `; ${document.cookie}`, p = v.split(`; ${name}=`);
+    if (p.length === 2) return p.pop().split(';').shift();
+  }
+
+  initStripe();
+</script>
+{% endblock %}

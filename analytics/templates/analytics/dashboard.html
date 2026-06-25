@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+{% block title %}Analytics Dashboard — MuseumBot{% endblock %}
+
+{% block extra_css %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="analytics-layout">
+  <div class="page-header">
+    <h1>Analytics Dashboard</h1>
+    <p>Real-time insights for museum operations</p>
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="kpi-grid" id="kpi-grid">
+    <div class="kpi-card">
+      <span class="kpi-label">Total Revenue</span>
+      <span class="kpi-value" id="kpi-revenue">—</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Total Bookings</span>
+      <span class="kpi-value" id="kpi-bookings">—</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Today's Revenue</span>
+      <span class="kpi-value" id="kpi-today">—</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Pending Payments</span>
+      <span class="kpi-value" id="kpi-pending">—</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Chat Sessions</span>
+      <span class="kpi-value" id="kpi-sessions">—</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Avg Messages/Session</span>
+      <span class="kpi-value" id="kpi-avg-msg">—</span>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts-grid">
+    <div class="chart-card chart-wide">
+      <h3>Bookings — Last 30 Days</h3>
+      <canvas id="bookingsChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <h3>Ticket Type Breakdown</h3>
+      <canvas id="ticketChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <h3>Language Distribution</h3>
+      <canvas id="langChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <h3>Top Chat Intents</h3>
+      <canvas id="intentChart"></canvas>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  async function loadData() {
+    const res = await fetch('/analytics/api/data/');
+    const data = await res.json();
+
+    // KPIs
+    document.getElementById('kpi-revenue').textContent = `₹${data.overview.total_revenue.toLocaleString('en-IN')}`;
+    document.getElementById('kpi-bookings').textContent = data.overview.total_bookings;
+    document.getElementById('kpi-today').textContent = `₹${data.overview.today_revenue.toLocaleString('en-IN')}`;
+    document.getElementById('kpi-pending').textContent = data.overview.pending_bookings;
+    document.getElementById('kpi-sessions').textContent = data.chat_stats.total_sessions;
+    document.getElementById('kpi-avg-msg').textContent = data.chat_stats.avg_messages_per_session;
+
+    const palette = ['#c9a84c', '#2d6a4f', '#e76f51', '#264653', '#a8dadc', '#f4a261', '#457b9d', '#e9c46a'];
+
+    // Daily bookings chart
+    new Chart(document.getElementById('bookingsChart'), {
+      type: 'line',
+      data: {
+        labels: data.daily_bookings.map(d => d.day),
+        datasets: [{
+          label: 'Bookings', data: data.daily_bookings.map(d => d.count),
+          borderColor: '#c9a84c', backgroundColor: 'rgba(201,168,76,0.1)', tension: 0.4, fill: true,
+        }]
+      },
+      options: { responsive: true, plugins: { legend: { display: false } } }
+    });
+
+    // Ticket type donut
+    new Chart(document.getElementById('ticketChart'), {
+      type: 'doughnut',
+      data: {
+        labels: data.ticket_breakdown.map(d => d.ticket_type__name),
+        datasets: [{ data: data.ticket_breakdown.map(d => d.count), backgroundColor: palette }]
+      },
+      options: { responsive: true }
+    });
+
+    // Language pie
+    new Chart(document.getElementById('langChart'), {
+      type: 'pie',
+      data: {
+        labels: data.language_dist.map(d => d.language.toUpperCase()),
+        datasets: [{ data: data.language_dist.map(d => d.count), backgroundColor: palette }]
+      },
+      options: { responsive: true }
+    });
+
+    // Intents bar
+    new Chart(document.getElementById('intentChart'), {
+      type: 'bar',
+      data: {
+        labels: data.top_intents.map(d => d.intent),
+        datasets: [{
+          label: 'Count', data: data.top_intents.map(d => d.count),
+          backgroundColor: '#2d6a4f',
+        }]
+      },
+      options: { responsive: true, plugins: { legend: { display: false } }, indexAxis: 'y' }
+    });
+  }
+
+  loadData();
+</script>
+{% endblock %}
